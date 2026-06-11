@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, maximum-scale=1.5">
+  <title>Food Cost & FIFO Inventory Manager - Demo</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f0f4f8; --surface: #ffffff; --text: #1a202c; --text-secondary: #4a5568;
+      --border: #e2e8f0; --primary: #2d3748; --accent: #4299e1;
+      --danger: #f56565; --success: #48bb78; --warning: #ed8936; --info: #667eea;
+      --hover: #edf2f7; --card-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      --header-gradient: linear-gradient(135deg, #1a202c 0%, #2d3748 50%, #4a5568 100%);
+      --tab-active-bg: #2d3748; --tab-active-text: #ffffff; --input-bg: #f7fafc;
+      --stat-bg: #f7fafc; --radius: 16px;
+    }
+    .dark-theme {
+      --bg: #0f172a; --surface: #1e293b; --text: #e2e8f0; --text-secondary: #94a3b8;
+      --border: #334155; --primary: #38bdf8; --accent: #60a5fa;
+      --danger: #f87171; --success: #34d399; --warning: #fbbf24; --info: #818cf8;
+      --hover: #334155; --card-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      --header-gradient: linear-gradient(135deg, #020617 0%, #0f172a 50%, #1e293b 100%);
+      --tab-active-bg: #38bdf8; --tab-active-text: #0f172a; --input-bg: #1e293b; --stat-bg: #1e293b;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg);
+      color: var(--text); line-height: 1.7; padding: 20px;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+    body::before {
+      content: 'DEMO VERSION - Limited to 5 Items & 3 Recipes';
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%) rotate(-35deg);
+      font-size: 3.5vw; color: rgba(239, 68, 68, 0.1);
+      white-space: nowrap; pointer-events: none; z-index: 9998;
+      font-weight: 900; user-select: none; letter-spacing: 4px;
+    }
+    body::after {
+      content: 'Upgrade at digitalyar.company';
+      position: fixed; top: 20%; left: 10%; transform: rotate(20deg);
+      font-size: 2vw; color: rgba(37, 99, 235, 0.07);
+      white-space: nowrap; pointer-events: none; z-index: 9997;
+      font-weight: 700; user-select: none;
+    }
+    .container { max-width: 1440px; margin: 0 auto; background: var(--surface); border-radius: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.15); overflow: hidden; }
+    header { background: var(--header-gradient); color: white; padding: 20px 28px; position: relative; overflow: hidden; }
+    .header-content { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+    .header-title-section h1 { font-size: 1.5rem; font-weight: 800; }
+    .header-subtitle { font-size: 0.8rem; color: rgba(255,255,255,0.7); }
+    .demo-badge { background: var(--warning); color: #000; font-size: 0.65rem; padding: 2px 8px; border-radius: 12px; font-weight: 700; margin-left: 8px; }
+    .upgrade-banner { background: linear-gradient(135deg, #fef3c7, #fde68a); border: 2px solid var(--warning); padding: 10px 20px; text-align: center; font-weight: 600; font-size: 0.85rem; }
+    .upgrade-banner a { color: var(--info); font-weight: 700; }
+    nav { background: var(--surface); display: flex; flex-wrap: wrap; gap: 4px; padding: 12px 20px; border-bottom: 2px solid var(--border); overflow-x: auto; }
+    .tab-btn { background: var(--surface); border: 1.5px solid var(--border); padding: 8px 16px; border-radius: 50px; font-weight: 600; color: var(--text-secondary); cursor: pointer; transition: all 0.3s; font-size: 0.8rem; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .tab-btn.active { background: var(--tab-active-bg); color: var(--tab-active-text); border-color: transparent; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
+    .tab-btn:hover { border-color: var(--accent); }
+    .panel { display: none; padding: 24px 28px; animation: fadeIn 0.3s ease; }
+    .panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: var(--card-shadow); text-align: center; }
+    .stat-card .stat-value { font-size: 1.6rem; font-weight: 800; color: var(--accent); }
+    .stat-card .stat-label { font-size: 0.8rem; color: var(--text-secondary); }
+    .grid-2col { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: var(--card-shadow); }
+    .card h3 { margin-bottom: 16px; font-size: 1rem; border-bottom: 2px solid var(--accent); padding-bottom: 10px; }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-weight: 600; margin-bottom: 4px; color: var(--text-secondary); font-size: 0.8rem; }
+    input, select, textarea { width: 100%; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 0.85rem; background: var(--input-bg); color: var(--text); transition: all 0.3s; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(66,153,225,0.15); }
+    .btn { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 50px; font-weight: 600; cursor: pointer; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s; }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,0,0,0.2); }
+    .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); }
+    .btn-warning { background: var(--warning); color: #000; }
+    .btn-info { background: var(--info); }
+    .btn-sm { padding: 6px 12px; font-size: 0.75rem; }
+    .btn-pro { background: linear-gradient(135deg, #f59e0b, #d97706); opacity: 0.7; cursor: not-allowed; }
+    .pro-badge { background: rgba(255,255,255,0.3); font-size: 0.6rem; padding: 2px 6px; border-radius: 8px; font-weight: 700; text-transform: uppercase; }
+    .table-container { max-height: 350px; overflow-y: auto; border-radius: 10px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th { background: var(--hover); padding: 10px 8px; font-weight: 700; color: var(--text); position: sticky; top: 0; z-index: 1; text-align: left; }
+    td { padding: 8px; border-bottom: 1px solid var(--border); }
+    tbody tr:hover { background: var(--hover); }
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 10px; border-top: 1px solid var(--border); }
+    .pagination button { background: var(--surface); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; cursor: pointer; color: var(--text); font-weight: 600; font-size: 0.75rem; }
+    .pagination button.active { background: var(--accent); color: white; }
+    .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .ingredient-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; background: var(--stat-bg); padding: 10px; border-radius: 10px; border: 1px solid var(--border); }
+    .ingredient-row select, .ingredient-row input { flex: 1; min-width: 70px; }
+    .toast { position: fixed; bottom: 24px; right: 24px; background: var(--primary); color: white; padding: 14px 24px; border-radius: 50px; box-shadow: 0 15px 35px rgba(0,0,0,0.4); z-index: 9999; animation: slideUp 0.3s ease; font-weight: 600; }
+    @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .alert-item { padding: 10px 14px; border-radius: 10px; margin-bottom: 6px; display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 500; }
+    .alert-critical { background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; }
+    .alert-warning { background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; }
+    @media (max-width: 768px) { .panel { padding: 14px; } .grid-2col { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-content">
+      <div class="header-title-section">
+        <h1>🍽️ Food Cost & FIFO Inventory <span class="demo-badge">DEMO</span></h1>
+        <div class="header-subtitle">Food Cost Management & FIFO Inventory — Demo Version</div>
+      </div>
+      <button id="themeToggle" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.2);color:white;width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:1.2rem;">🌓</button>
+    </div>
+  </header>
+
+  <div class="upgrade-banner">
+    ⚠️ <strong>DEMO LIMITS:</strong> 5 items, 3 recipes, 1 warehouse. History & export disabled. 
+    <a href="https://digitalyar.company/product/spa02-food-cost-fifo-inventory-manager/" target="_blank">Upgrade to Full Version →</a>
+  </div>
+
+  <nav>
+    <button class="tab-btn active" data-tab="dashboard">📊 Dashboard</button>
+    <button class="tab-btn" data-tab="materials">📦 Purchases</button>
+    <button class="tab-btn" data-tab="recipes">👨‍🍳 Recipes</button>
+    <button class="tab-btn" data-tab="waste">🗑️ Waste</button>
+    <button class="tab-btn" data-tab="fifo">🔄 FIFO</button>
+    <button class="tab-btn" data-tab="sampledata">📦 Sample Data</button>
+  </nav>
+
+  <!-- Dashboard -->
+  <div id="dashboard" class="panel active">
+    <div class="stats-grid" id="dashboardStats"></div>
+    <div class="grid-2col">
+      <div class="card"><h3>⚠️ Low Stock Alerts</h3><div id="dashboardAlerts" style="max-height:200px;overflow-y:auto;"></div></div>
+      <div class="card"><h3>🍽️ Recent Recipes</h3><div id="dashboardRecentFoods" style="max-height:200px;overflow-y:auto;"></div></div>
+    </div>
+  </div>
+
+  <!-- Purchases -->
+  <div id="materials" class="panel">
+    <div class="grid-2col">
+      <div class="card">
+        <h3>➕ Record Purchase</h3>
+        <p style="font-size:0.75rem;color:var(--warning);margin-bottom:10px;">⚠️ Demo limit: 5 unique items max</p>
+        <div class="form-group"><label>Item Name</label><input type="text" id="itemName" placeholder="e.g., Jasmine Rice" list="materialSuggestions"><datalist id="materialSuggestions"></datalist></div>
+        <div class="form-group"><label>Unit</label><select id="itemUnit"><option value="kg">Kilogram (kg)</option><option value="g">Gram (g)</option><option value="L">Liter (L)</option><option value="mL">Milliliter (mL)</option><option value="pcs">Pieces (pcs)</option></select></div>
+        <div class="form-group"><label>Quantity</label><input type="number" id="purchaseQty" step="any"></div>
+        <div class="form-group"><label>Unit Price ($)</label><input type="number" id="purchasePrice" step="any"></div>
+        <div class="form-group"><label>📅 Purchase Date</label><input type="date" id="purchaseDate"></div>
+        <button class="btn btn-success" id="addPurchaseBtn">📥 Record Purchase</button>
+      </div>
+      <div class="card">
+        <h3>📋 Inventory Stock</h3>
+        <div class="table-container"><table id="inventoryTable"><thead><tr><th>Item</th><th>Stock</th><th>Unit</th><th>Avg Price</th></tr></thead><tbody></tbody></table></div>
+        <div class="pagination" id="inventoryPagination"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recipes -->
+  <div id="recipes" class="panel">
+    <div class="grid-2col">
+      <div class="card">
+        <h3>🍲 Calculate Recipe Cost</h3>
+        <p style="font-size:0.75rem;color:var(--warning);margin-bottom:10px;">⚠️ Demo limit: 3 recipes max</p>
+        <div class="form-group"><label>Recipe Name</label><input type="text" id="foodName" placeholder="Beef Stew"></div>
+        <label>🧂 Ingredients</label>
+        <div id="ingredientsContainer"></div>
+        <button class="btn btn-sm" id="addIngredientRow" style="background:var(--border);color:var(--text);margin-top:6px;">➕ Add Ingredient</button>
+        <button class="btn btn-info" id="validateStockBtn" style="margin-top:8px;">🔍 Check Stock</button>
+        <button class="btn btn-success" id="calcFoodCostBtn" style="margin-top:8px;">🧮 Calculate Cost</button>
+        <div style="margin-top:14px;background:var(--stat-bg);padding:14px;border-radius:10px;"><strong>💰 Total Cost:</strong> $<span id="foodCostResult">0.00</span></div>
+        <div id="stockValidationResult" style="margin-top:10px;"></div>
+      </div>
+      <div class="card">
+        <h3>📖 Recent Recipes</h3>
+        <div class="table-container"><table id="foodListTable"><thead><tr><th>Recipe</th><th>Cost ($)</th><th>Date</th></tr></thead><tbody></tbody></table></div>
+        <div class="pagination" id="foodPagination"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Waste -->
+  <div id="waste" class="panel">
+    <div class="grid-2col">
+      <div class="card">
+        <h3>🗑️ Record Waste</h3>
+        <div class="form-group"><label>Item</label><select id="wasteItem"></select></div>
+        <div class="form-group"><label>Quantity</label><input type="number" id="wasteQty" step="any"></div>
+        <div class="form-group"><label>Unit</label><select id="wasteUnit"><option value="g">Gram (g)</option><option value="kg">Kilogram (kg)</option><option value="L">Liter (L)</option><option value="mL">Milliliter (mL)</option><option value="pcs">Pieces (pcs)</option></select></div>
+        <div class="form-group"><label>📅 Date</label><input type="date" id="wasteDate"></div>
+        <div class="form-group"><label>Reason</label><select id="wasteReason"><option value="Spoilage">Spoilage</option><option value="Expired">Expired</option><option value="Prep Waste">Preparation Waste</option><option value="Other">Other</option></select></div>
+        <button class="btn btn-danger" id="addWasteBtn">🗑️ Submit Waste</button>
+      </div>
+      <div class="card">
+        <h3>📋 Waste History</h3>
+        <div class="table-container"><table id="wasteHistoryTable"><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Reason</th><th>Cost</th></tr></thead><tbody></tbody></table></div>
+        <div class="pagination" id="wastePagination"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIFO -->
+  <div id="fifo" class="panel">
+    <div class="card">
+      <h3>🔁 FIFO Price Layers</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <select id="fifoItemSelect" style="width:auto;"><option value="">Select Item</option></select>
+        <button class="btn btn-sm" id="cleanupFIFOBtn" style="background:var(--border);color:var(--text);">🧹 Cleanup Zero</button>
+      </div>
+      <div class="table-container"><table id="fifoLayerTable"><thead><tr><th>In Date</th><th>Remaining</th><th>Unit</th><th>Unit Price</th><th>Value</th></tr></thead><tbody></tbody></table></div>
+      <div class="pagination" id="fifoPagination"></div>
+    </div>
+  </div>
+
+  <!-- Sample Data -->
+  <div id="sampledata" class="panel">
+    <div class="card" style="border-left:4px solid var(--info);">
+      <h3>📦 Sample Data Management</h3>
+      <p style="color:var(--text-secondary);margin-bottom:14px;font-size:0.85rem;">Load demo data to explore the system.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <button class="btn btn-info" id="btnLoadSampleData">📥 Load Sample Data</button>
+        <button class="btn btn-warning" id="btnClearAllData">🧹 Clear All Data</button>
+      </div>
+      <div id="sampleDataStatus" style="display:none;padding:10px;border-radius:8px;font-size:0.8rem;font-weight:500;"></div>
+      <p style="margin-top:14px;font-size:0.8rem;color:var(--gray);">
+        📥 <strong>Pro Features:</strong> Multi-warehouse, export/backup, advanced reports, unlimited items & recipes. 
+        <a href="https://digitalyar.company/product/spa02-food-cost-fifo-inventory-manager/" target="_blank" style="color:var(--accent);">Upgrade →</a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<div id="toast" style="display:none;" class="toast"></div>
+
+<script>
+(function() {
+  const DB_NAME = "FoodCostFIFO_Demo_v1";
+  const DEMO_LIMITS = { items: 5, recipes: 3 };
+  let db;
+
+  function todaySysDate() { return new Date().toISOString().split('T')[0]; }
+
+  const unitToBase = {
+    'kg':{category:'weight',factor:1},'g':{category:'weight',factor:0.001},
+    'L':{category:'volume',factor:1},'mL':{category:'volume',factor:0.001},
+    'pcs':{category:'count',factor:1}
+  };
+
+  function canConvert(u1,u2) { if(u1===u2)return true; const c1=unitToBase[u1]?.category,c2=unitToBase[u2]?.category; return c1&&c2&&c1===c2; }
+  function convertQty(qty,from,to) { if(from===to)return qty; return qty*unitToBase[from].factor/unitToBase[to].factor; }
+
+  function openDB() {
+    return new Promise((resolve,reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const d = e.target.result;
+        if(!d.objectStoreNames.contains("purchases")) d.createObjectStore("purchases",{keyPath:"id",autoIncrement:true});
+        if(!d.objectStoreNames.contains("fifo_layers")) d.createObjectStore("fifo_layers",{keyPath:"id",autoIncrement:true});
+        if(!d.objectStoreNames.contains("foods")) d.createObjectStore("foods",{keyPath:"id",autoIncrement:true});
+        if(!d.objectStoreNames.contains("waste_log")) d.createObjectStore("waste_log",{keyPath:"id",autoIncrement:true});
+        if(!d.objectStoreNames.contains("alert_thresholds")) d.createObjectStore("alert_thresholds",{keyPath:"id",autoIncrement:true});
+      };
+      req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+      req.onerror = reject;
+    });
+  }
+
+  function addRecord(s,d) { return new Promise((res,rej) => { const tx=db.transaction(s,"readwrite"); const r=tx.objectStore(s).add(d); r.onsuccess=()=>res(r.result); r.onerror=rej; }); }
+  function getAll(s) { return new Promise((res,rej) => { const tx=db.transaction(s,"readonly"); const r=tx.objectStore(s).getAll(); r.onsuccess=()=>res(r.result); r.onerror=rej; }); }
+  function updateRecord(s,d) { return new Promise((res) => { const tx=db.transaction(s,"readwrite"); tx.objectStore(s).put(d); tx.oncomplete=res; }); }
+  function clearStore(s) { return new Promise((res) => { const tx=db.transaction(s,"readwrite"); tx.objectStore(s).clear(); tx.oncomplete=res; }); }
+  function deleteRecord(s,id) { return new Promise((res) => { const tx=db.transaction(s,"readwrite"); tx.objectStore(s).delete(id); tx.oncomplete=res; }); }
+
+  async function getItemBaseUnit(item) {
+    const layers = await getAll("fifo_layers");
+    const match = layers.find(l => l.item === item);
+    return match ? match.unit : null;
+  }
+
+  async function consumeFIFO(item, neededQty, neededUnit) {
+    const baseUnit = await getItemBaseUnit(item);
+    if (!baseUnit) throw new Error(`Item "${item}" does not exist.`);
+    let qtyInBase = neededQty;
+    if (neededUnit !== baseUnit) qtyInBase = convertQty(neededQty, neededUnit, baseUnit);
+    const layers = (await getAll("fifo_layers")).filter(l => l.item === item && l.remainingQty > 0.0001).sort((a,b) => a.id - b.id);
+    let remaining = qtyInBase, totalCost = 0;
+    const updates = [];
+    for (let l of layers) {
+      if (remaining <= 0.0001) break;
+      const take = Math.min(l.remainingQty, remaining);
+      totalCost += take * l.unitPrice;
+      l.remainingQty -= take;
+      remaining -= take;
+      updates.push(l);
+    }
+    if (remaining > 0.0001) throw new Error(`Insufficient stock for "${item}".`);
+    for (let u of updates) await updateRecord("fifo_layers", u);
+    return { cost: totalCost };
+  }
+
+  async function checkStock(item, neededQty, neededUnit) {
+    const baseUnit = await getItemBaseUnit(item);
+    if (!baseUnit) return { available: false, message: 'Item not found' };
+    let qtyInBase = neededQty;
+    if (neededUnit !== baseUnit) qtyInBase = convertQty(neededQty, neededUnit, baseUnit);
+    const layers = (await getAll("fifo_layers")).filter(l => l.item === item && l.remainingQty > 0.0001);
+    const total = layers.reduce((s,l) => s + l.remainingQty, 0);
+    return total >= qtyInBase - 0.0001 ? { available: true, message: '✅ Available' } : { available: false, message: '❌ Shortage' };
+  }
+
+  function setupPagination(containerId, items, renderFn, pageSize = 8) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    let page = 1;
+    const total = Math.ceil(items.length / pageSize) || 1;
+    function render() {
+      renderFn(items.slice((page-1)*pageSize, page*pageSize));
+      container.innerHTML = '';
+      for (let i=1; i<=total; i++) {
+        const btn = document.createElement('button');
+        btn.textContent = i;
+        btn.className = i === page ? 'active' : '';
+        btn.onclick = () => { page = i; render(); };
+        container.appendChild(btn);
+      }
+    }
+    render();
+  }
+
+  async function refreshSelects() {
+    const layers = await getAll("fifo_layers");
+    const items = [...new Set(layers.map(l => l.item))];
+    ['wasteItem','fifoItemSelect'].forEach(id => {
+      const sel = document.getElementById(id);
+      if (sel) { sel.innerHTML = '<option value="">Select</option>' + items.map(i => `<option value="${i}">${i}</option>`).join(''); }
+    });
+    const datalist = document.getElementById("materialSuggestions");
+    if (datalist) datalist.innerHTML = items.map(i => `<option value="${i}">`).join('');
+    document.querySelectorAll('.sys-date').forEach(i => { if(!i.value) i.value = todaySysDate(); });
+    document.getElementById('purchaseDate') && !document.getElementById('purchaseDate').value && (document.getElementById('purchaseDate').value = todaySysDate());
+    document.getElementById('wasteDate') && !document.getElementById('wasteDate').value && (document.getElementById('wasteDate').value = todaySysDate());
+    await refreshIngredientOptions();
+  }
+
+  function addIngredientRowUI() {
+    const container = document.getElementById("ingredientsContainer");
+    if (!container) return;
+    const row = document.createElement("div");
+    row.className = "ingredient-row";
+    row.innerHTML = `<select class="ing-item-select" style="flex:2;"><option value="">Item</option></select>
+      <input type="number" class="ing-qty" placeholder="Qty" step="any" min="0.001" style="flex:1;">
+      <select class="ing-unit-select" style="flex:1.5;"><option value="g">Gram</option><option value="kg">Kilogram</option><option value="mL">Milliliter</option><option value="L">Liter</option><option value="pcs">Pieces</option></select>
+      <button class="btn btn-sm btn-danger remove-ing">✕</button>`;
+    row.querySelector(".remove-ing").addEventListener("click", () => row.remove());
+    container.appendChild(row);
+    refreshIngredientOptions();
+  }
+
+  async function refreshIngredientOptions() {
+    const layers = await getAll("fifo_layers");
+    const items = [...new Set(layers.map(l => l.item))];
+    document.querySelectorAll(".ing-item-select").forEach(sel => {
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">Item</option>' + items.map(i => `<option value="${i}">${i}</option>`).join("");
+      if (cur) sel.value = cur;
+    });
+  }
+
+  async function refreshInventoryTable() {
+    const tbody = document.querySelector("#inventoryTable tbody");
+    if (!tbody) return;
+    const layers = await getAll("fifo_layers");
+    const grouped = {};
+    layers.forEach(l => { if(l.remainingQty<=0.0001)return; const k=l.item; if(!grouped[k])grouped[k]={qty:0,value:0,unit:l.unit}; grouped[k].qty+=l.remainingQty; grouped[k].value+=l.remainingQty*l.unitPrice; });
+    const data = Object.entries(grouped).map(([item,val]) => ({item,qty:val.qty,unit:val.unit,avg:val.qty>0?(val.value/val.qty).toFixed(2):0}));
+    tbody.innerHTML = '';
+    setupPagination('inventoryPagination', data, (items) => {
+      tbody.innerHTML = items.map(d => `<tr><td>${d.item}</td><td>${d.qty.toFixed(4)}</td><td>${d.unit}</td><td>$${d.avg}</td></tr>`).join("");
+    }, 6);
+  }
+
+  async function showFIFOLayers() {
+    const tbody = document.querySelector("#fifoLayerTable tbody");
+    if (!tbody) return;
+    const item = document.getElementById("fifoItemSelect")?.value || "";
+    let layers = (await getAll("fifo_layers")).filter(l => l.remainingQty > 0.0001);
+    if (item) layers = layers.filter(l => l.item === item);
+    layers.sort((a,b) => a.id - b.id);
+    tbody.innerHTML = '';
+    setupPagination('fifoPagination', layers, (items) => {
+      tbody.innerHTML = items.map(l => `<tr><td>${l.purchaseDate?.split('T')[0]||'-'}</td><td>${l.remainingQty.toFixed(4)}</td><td>${l.unit}</td><td>$${l.unitPrice.toFixed(2)}</td><td>$${(l.remainingQty*l.unitPrice).toFixed(2)}</td></tr>`).join("");
+    }, 8);
+  }
+
+  async function loadFoodList() {
+    const tbody = document.querySelector("#foodListTable tbody");
+    if (!tbody) return;
+    const foods = (await getAll("foods")).slice().reverse();
+    tbody.innerHTML = '';
+    setupPagination('foodPagination', foods, (items) => {
+      tbody.innerHTML = items.map(f => `<tr><td>${f.name}</td><td>$${f.cost.toFixed(2)}</td><td>${f.date?.split('T')[0]||'-'}</td></tr>`).join("");
+    }, 6);
+  }
+
+  async function loadWasteHistory() {
+    const tbody = document.querySelector("#wasteHistoryTable tbody");
+    if (!tbody) return;
+    const wastes = (await getAll("waste_log")).slice().reverse();
+    tbody.innerHTML = '';
+    setupPagination('wastePagination', wastes, (items) => {
+      tbody.innerHTML = items.map(w => `<tr><td>${w.date?.split('T')[0]||'-'}</td><td>${w.item}</td><td>${w.qty} ${w.unit||''}</td><td>${w.reason}</td><td>$${w.cost?w.cost.toFixed(2):'-'}</td></tr>`).join("");
+    }, 6);
+  }
+
+  async function updateDashboard() {
+    const layers = await getAll("fifo_layers");
+    const foods = await getAll("foods");
+    const wastes = await getAll("waste_log");
+    const thresholds = await getAll("alert_thresholds");
+    const totalValue = layers.reduce((s,l) => s + l.remainingQty*l.unitPrice, 0);
+    const totalItems = [...new Set(layers.map(l=>l.item))].length;
+    const totalWaste = wastes.reduce((s,w) => s + (w.cost||0), 0);
+
+    const statsDiv = document.getElementById("dashboardStats");
+    if (statsDiv) statsDiv.innerHTML = `
+      <div class="stat-card"><div class="stat-label">Items</div><div class="stat-value">${totalItems}</div></div>
+      <div class="stat-card"><div class="stat-label">Inventory Value</div><div class="stat-value">$${totalValue.toFixed(2)}</div></div>
+      <div class="stat-card"><div class="stat-label">Recipes</div><div class="stat-value">${foods.length}</div></div>
+      <div class="stat-card"><div class="stat-label">Waste Cost</div><div class="stat-value">$${totalWaste.toFixed(2)}</div></div>`;
+
+    const alertsDiv = document.getElementById("dashboardAlerts");
+    if (alertsDiv) {
+      const alertItems = [];
+      for (let l of layers) {
+        if (l.remainingQty <= 0.0001) continue;
+        const t = thresholds.find(x => x.item === l.item);
+        if (t) {
+          const total = layers.filter(ly => ly.item===l.item&&ly.remainingQty>0.0001).reduce((s,ly)=>s+ly.remainingQty,0);
+          if (total <= t.threshold) alertItems.push({item:l.item,qty:total,unit:l.unit,critical:true});
+          else if (total <= t.threshold*2) alertItems.push({item:l.item,qty:total,unit:l.unit,critical:false});
+        }
+      }
+      alertsDiv.innerHTML = alertItems.length ? alertItems.map(a => `<div class="alert-item ${a.critical?'alert-critical':'alert-warning'}"><span>${a.item}: ${a.qty.toFixed(3)} ${a.unit}</span><span>${a.critical?'🔴':'🟡'}</span></div>`).join("") : '<p style="color:var(--success);padding:10px;">✅ All items above thresholds.</p>';
+    }
+
+    const recentDiv = document.getElementById("dashboardRecentFoods");
+    if (recentDiv) recentDiv.innerHTML = foods.slice(-5).reverse().map(f => `<div style="padding:10px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;"><span>🍲 ${f.name}</span><span>$${f.cost.toFixed(2)}</span></div>`).join("") || '<p style="padding:10px;">No recipes yet.</p>';
+  }
+
+  async function refreshAll() {
+    await refreshSelects();
+    await refreshInventoryTable();
+    await showFIFOLayers();
+    await loadFoodList();
+    await loadWasteHistory();
+    await updateDashboard();
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 2500);
+  }
+
+  async function loadSampleData() {
+    const statusDiv = document.getElementById('sampleDataStatus');
+    const btn = document.getElementById('btnLoadSampleData');
+    if (!statusDiv || !btn) return;
+    btn.disabled = true; btn.textContent = '⏳ Loading...';
+    statusDiv.style.display = 'block';
+    statusDiv.style.background = 'rgba(102,126,234,0.1)';
+    statusDiv.style.color = 'var(--info)';
+    statusDiv.textContent = 'Loading sample data...';
+
+    try {
+      const purchases = [
+        {item:'Chicken Breast',unit:'kg',quantity:20,price:6.50,date:todaySysDate()},
+        {item:'Beef Sirloin',unit:'kg',quantity:15,price:12.00,date:todaySysDate()},
+        {item:'Jasmine Rice',unit:'kg',quantity:30,price:2.00,date:todaySysDate()},
+        {item:'Olive Oil',unit:'L',quantity:8,price:8.00,date:todaySysDate()},
+        {item:'Tomato',unit:'kg',quantity:10,price:2.50,date:todaySysDate()}
+      ];
+      for (const p of purchases) {
+        await addRecord('purchases', p);
+        await addRecord('fifo_layers', {item:p.item,unit:p.unit,unitPrice:p.price,originalQty:p.quantity,remainingQty:p.quantity,purchaseDate:p.date});
+      }
+      await addRecord('foods', {name:'Grilled Chicken',cost:8.50,date:todaySysDate()});
+      await addRecord('foods', {name:'Beef Stew',cost:12.00,date:todaySysDate()});
+      await addRecord('foods', {name:'Rice Bowl',cost:4.50,date:todaySysDate()});
+      await addRecord('alert_thresholds', {item:'Chicken Breast',threshold:8});
+      await addRecord('alert_thresholds', {item:'Tomato',threshold:3});
+
+      await refreshAll();
+      statusDiv.style.background = 'rgba(72,187,120,0.1)';
+      statusDiv.style.color = 'var(--success)';
+      statusDiv.textContent = '✅ Sample data loaded! 5 items, 3 recipes.';
+      showToast('✅ Sample data loaded');
+    } catch(e) {
+      statusDiv.style.background = 'rgba(245,101,101,0.1)';
+      statusDiv.style.color = 'var(--danger)';
+      statusDiv.textContent = '❌ Error loading data.';
+    } finally {
+      btn.disabled = false; btn.textContent = '📥 Load Sample Data';
+    }
+  }
+
+  async function clearAllData() {
+    if (!confirm('Delete ALL data?')) return;
+    const stores = ['purchases','fifo_layers','foods','waste_log','alert_thresholds'];
+    for (const s of stores) await clearStore(s);
+    await refreshAll();
+    document.getElementById('ingredientsContainer').innerHTML = '';
+    addIngredientRowUI(); addIngredientRowUI();
+    showToast('✅ All data cleared');
+  }
+
+  // Event Listeners
+  document.getElementById('addPurchaseBtn')?.addEventListener('click', async () => {
+    const name = document.getElementById('itemName')?.value?.trim();
+    const unit = document.getElementById('itemUnit')?.value;
+    const qty = parseFloat(document.getElementById('purchaseQty')?.value);
+    const price = parseFloat(document.getElementById('purchasePrice')?.value);
+    const date = document.getElementById('purchaseDate')?.value || todaySysDate();
+    if (!name || isNaN(qty) || isNaN(price) || qty <= 0) return alert('Please fill all fields.');
+    
+    const existingItems = [...new Set((await getAll('fifo_layers')).map(l=>l.item))];
+    if (!existingItems.includes(name) && existingItems.length >= DEMO_LIMITS.items) {
+      return alert(`⚠️ Demo limit: ${DEMO_LIMITS.items} unique items max. Upgrade for unlimited.`);
+    }
+    
+    await addRecord('purchases', {item:name,unit,quantity:qty,price,date});
+    await addRecord('fifo_layers', {item:name,unit,unitPrice:price,originalQty:qty,remainingQty:qty,purchaseDate:date});
+    document.getElementById('itemName').value = '';
+    document.getElementById('purchaseQty').value = '';
+    document.getElementById('purchasePrice').value = '';
+    await refreshAll();
+    showToast('✅ Purchase recorded');
+  });
+
+  document.getElementById('calcFoodCostBtn')?.addEventListener('click', async () => {
+    const name = document.getElementById('foodName')?.value?.trim();
+    if (!name) return alert('Enter recipe name.');
+    const foods = await getAll('foods');
+    if (foods.length >= DEMO_LIMITS.recipes) return alert(`⚠️ Demo limit: ${DEMO_LIMITS.recipes} recipes max. Upgrade for unlimited.`);
+    
+    const rows = document.querySelectorAll('.ingredient-row');
+    const ingredients = [];
+    rows.forEach(r => {
+      const item = r.querySelector('.ing-item-select')?.value;
+      const qty = parseFloat(r.querySelector('.ing-qty')?.value);
+      const unit = r.querySelector('.ing-unit-select')?.value;
+      if (item && !isNaN(qty) && qty > 0) ingredients.push({item,qty,unit});
+    });
+    if (!ingredients.length) return alert('Add at least one ingredient.');
+
+    for (let ing of ingredients) {
+      const status = await checkStock(ing.item, ing.qty, ing.unit);
+      if (!status.available) return alert(`❌ Shortage: ${ing.item}`);
+    }
+
+    let totalCost = 0;
+    try {
+      for (let ing of ingredients) {
+        const result = await consumeFIFO(ing.item, ing.qty, ing.unit);
+        totalCost += result.cost;
+      }
+      await addRecord('foods', {name,cost:totalCost,date:todaySysDate()});
+      document.getElementById('foodCostResult').textContent = totalCost.toFixed(2);
+      await refreshAll();
+      showToast('🎉 Cost calculated');
+    } catch(e) { alert(e.message); }
+  });
+
+  document.getElementById('addWasteBtn')?.addEventListener('click', async () => {
+    const item = document.getElementById('wasteItem')?.value;
+    const qty = parseFloat(document.getElementById('wasteQty')?.value);
+    const unit = document.getElementById('wasteUnit')?.value;
+    const date = document.getElementById('wasteDate')?.value || todaySysDate();
+    const reason = document.getElementById('wasteReason')?.value;
+    if (!item || isNaN(qty) || qty <= 0) return alert('Fill required fields.');
+    try {
+      const {cost} = await consumeFIFO(item, qty, unit);
+      await addRecord('waste_log', {item,qty,unit,date,reason,cost});
+      document.getElementById('wasteQty').value = '';
+      await refreshAll();
+      showToast('🗑️ Waste recorded');
+    } catch(e) { alert(e.message); }
+  });
+
+  document.getElementById('cleanupFIFOBtn')?.addEventListener('click', async () => {
+    const layers = await getAll('fifo_layers');
+    let c = 0;
+    for (let l of layers) { if (l.remainingQty <= 0.0001) { await deleteRecord('fifo_layers', l.id); c++; } }
+    await refreshAll();
+    showToast(`🧹 ${c} layers cleaned`);
+  });
+
+  document.getElementById('addIngredientRow')?.addEventListener('click', addIngredientRowUI);
+  document.getElementById('validateStockBtn')?.addEventListener('click', async () => {
+    const rows = document.querySelectorAll('.ingredient-row');
+    const results = [];
+    for (let r of rows) {
+      const item = r.querySelector('.ing-item-select')?.value;
+      const qty = parseFloat(r.querySelector('.ing-qty')?.value);
+      const unit = r.querySelector('.ing-unit-select')?.value;
+      if (item && !isNaN(qty) && qty > 0) results.push({item,qty,unit,...(await checkStock(item,qty,unit))});
+    }
+    const div = document.getElementById('stockValidationResult');
+    if (div) div.innerHTML = results.length ? `<div style="padding:12px;border-radius:10px;background:${results.every(r=>r.available)?'#dcfce7':'#fee2e2'};"><strong>${results.every(r=>r.available)?'✅ All Available':'❌ Shortage'}</strong>${results.map(r=>`<div style="font-size:0.8rem;">${r.item}: ${r.message}</div>`).join('')}</div>` : '';
+  });
+
+  document.getElementById('btnLoadSampleData')?.addEventListener('click', loadSampleData);
+  document.getElementById('btnClearAllData')?.addEventListener('click', clearAllData);
+  document.getElementById('fifoItemSelect')?.addEventListener('change', showFIFOLayers);
+  document.getElementById('themeToggle')?.addEventListener('click', () => {
+    document.body.classList.toggle('dark-theme');
+    localStorage.setItem('theme', document.body.classList.contains('dark-theme') ? 'dark' : 'light');
+  });
+
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      const panel = document.getElementById(btn.dataset.tab);
+      if (panel) panel.classList.add('active');
+      if (btn.dataset.tab === 'dashboard') updateDashboard();
+      if (btn.dataset.tab === 'fifo') showFIFOLayers();
+    });
+  });
+
+  window.addEventListener('load', async () => {
+    if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-theme');
+    await openDB();
+    document.getElementById('purchaseDate').value = todaySysDate();
+    document.getElementById('wasteDate').value = todaySysDate();
+    addIngredientRowUI(); addIngredientRowUI();
+    await refreshAll();
+  });
+
+  document.addEventListener('contextmenu', e => { e.preventDefault(); alert('⛔ Demo version. Purchase at digitalyar.company'); });
+  document.addEventListener('keydown', e => { if ((e.ctrlKey&&e.key==='s')||(e.ctrlKey&&e.key==='u')||e.key==='F12') e.preventDefault(); });
+})();
+</script>
+</body>
+</html>
